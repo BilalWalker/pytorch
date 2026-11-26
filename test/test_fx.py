@@ -2818,11 +2818,17 @@ def forward(self, x : _torch_Tensor_) -> _torch_Tensor_:
         def to_device(x, device):
             return x.to(torch.device("cpu")) + device
 
+        # nan_1 is the name the nan global would be renamed to.
+        def two_nans(x, nan, nan_1):
+            return torch.where(nan, float("nan"), x) + nan_1
+
         x = torch.tensor([1.0, 50.0, 3.0])
+        mask = torch.tensor([False, True, False])
         for fn, args in (
-            (mask_invalid, (x, torch.tensor([False, True, False]))),
+            (mask_invalid, (x, mask)),
             (clip_scores, (x, torch.tensor([10.0, 20.0, 30.0]))),
             (to_device, (x, torch.tensor([1.0, 2.0, 3.0]))),
+            (two_nans, (x, mask, torch.tensor([1.0, 2.0, 3.0]))),
         ):
             with self.subTest(fn.__name__):
                 gm = symbolic_trace(fn)

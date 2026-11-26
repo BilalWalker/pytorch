@@ -567,13 +567,16 @@ class CodeGen:
         # parameter shadows any global of the same name inside the body. For the
         # builtins that the body refers to by their assigned global name, reserve
         # a colliding parameter name so the global is given a different one.
+        # That includes names like nan_1, which the global could be renamed to.
         # torch, pytree and fx_pytree are emitted as literal text, so renaming
-        # them would break the generated code instead.
+        # them would break the generated code instead. NoneType only appears in
+        # annotations, which are evaluated in global scope.
         # See https://github.com/pytorch/pytorch/issues/198072
         for node in nodes:
             if node.op == "placeholder" and isinstance(node.target, str):
                 raw_name = node.target.replace("*", "")
-                if raw_name in ("nan", "inf", "device"):
+                match = _name_regex.match(raw_name)
+                if match is not None and match.group(1) in ("nan", "inf", "device"):
                     namespace.reserve_name(raw_name)
 
         # Pre-fill the globals table with registered builtins.
