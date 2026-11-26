@@ -711,7 +711,8 @@ class TestPySymInt(TestCase):
         self.assertEqual(len(shape_env.guards), 0)
         self.assertEqual(r, 20)
 
-        # A symbolic ndigits is specialized.
+        # A negative symbolic ndigits is specialized: 10 ** -ndigits must be
+        # concrete.
         r = round(a0, create_symint(shape_env, -1, duck=False, positive=None))
         self.assertIsInstance(r, torch.SymInt, msg=type(r))
         self.assertEqual(r, 20)
@@ -731,6 +732,20 @@ class TestPySymInt(TestCase):
                 r = round(a1, ndigits)
                 self.assertIsInstance(r, torch.SymInt, msg=type(r))
                 self.assertEqual(int(r), round(hint, ndigits), msg=(hint, ndigits))
+
+    def test_sym_int_round_symbolic_ndigits(self):
+        # For ndigits >= 0 only the sign of ndigits matters, so a symbolic
+        # ndigits must not be specialized to its exact value.
+        shape_env = ShapeEnv()
+        a0 = create_symint(shape_env, 25)
+        k = create_symint(shape_env, 2, duck=False, positive=None)
+        self.assertIs(round(a0, k), a0)
+        guards = [str(g.expr) for g in shape_env.guards]
+        self.assertExpectedInline(str(guards), """['s26 >= 0']""")
+
+        u = shape_env.create_unbacked_symint()
+        torch._check(u >= 0)
+        self.assertIs(round(a0, u), a0)
 
     def test_sym_ite(self):
         shape_env = ShapeEnv()

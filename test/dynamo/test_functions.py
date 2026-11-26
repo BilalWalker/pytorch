@@ -5453,6 +5453,19 @@ class GraphModule(torch.nn.Module):
         # The rounding is traced symbolically: no recompilation across sizes.
         self.assertEqual(cnt.frame_count, 1)
 
+    def test_round_symint_symbolic_ndigits(self):
+        # A non-negative ndigits leaves the value unchanged whatever it is, so
+        # a dynamic ndigits must not be specialized to its exact value.
+        def fn(x, k):
+            return x.new_ones(round(x.shape[0], k))
+
+        cnt = torch._dynamo.testing.CompileCounter()
+        opt_fn = torch.compile(fn, backend=cnt, dynamic=True, fullgraph=True)
+        x = torch.ones(5)
+        for k in (2, 3, 4, 5):
+            self.assertEqual(opt_fn(x, k), fn(x, k))
+        self.assertEqual(cnt.frame_count, 1)
+
     def test_round(self):
         def fn(t):
             return t + round(1.00002000011, 7)

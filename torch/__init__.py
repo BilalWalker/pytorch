@@ -849,15 +849,18 @@ class SymInt(
             return self
         import operator
 
+        from torch.fx.experimental.symbolic_shapes import guard_or_false
+
         if not isinstance(ndigits, SymInt):
             # Like int.__round__, accept any object that implements __index__.
             ndigits = operator.index(ndigits)
-        # The sign of ndigits selects the code path, so a symbolic ndigits is
-        # specialized here (a guard, or a data-dependent error if unbacked)
-        # rather than traced symbolically.
-        ndigits = builtins.int(ndigits)
-        if ndigits >= 0:
+        # The identity path only depends on the sign of ndigits, so don't pin
+        # a symbolic ndigits to its exact value there.
+        if guard_or_false(ndigits >= 0):
             return self
+        # A negative ndigits needs a concrete 10 ** -ndigits, so a symbolic one
+        # is specialized here (a data-dependent error if unbacked).
+        ndigits = builtins.int(ndigits)
         m = 10 ** (-ndigits)
         q, r = self // m, self % m
         # Round up iff 2 * r > m, or 2 * r == m and q is odd. As m is even,
