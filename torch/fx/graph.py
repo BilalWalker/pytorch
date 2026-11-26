@@ -673,6 +673,9 @@ class CodeGen:
                     return "(" + ", ".join(_get_repr(a) for a in arg) + ")"
             elif isinstance(arg, list):
                 return "[" + ", ".join(_get_repr(a) for a in arg) + "]"
+            elif isinstance(arg, dict):
+                items = (f"{_get_repr(k)}: {_get_repr(v)}" for k, v in arg.items())
+                return "{" + ", ".join(items) + "}"
             elif isinstance(arg, slice):
                 return f"slice({_get_repr(arg.start)}, {_get_repr(arg.stop)}, {_get_repr(arg.step)})"
             elif is_opaque_constant_type(type(arg)):

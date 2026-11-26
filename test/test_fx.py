@@ -2855,6 +2855,18 @@ def forward(self, x : _torch_Tensor_) -> _torch_Tensor_:
         self.assertEqual(gm(x, x), x + x)
         self.assertEqual(pickle.loads(pickle.dumps(gm))(x, x), x + x)
 
+    def test_placeholder_shadows_custom_builtin_in_dict_arg(self):
+        # Constants nested in a dict argument must use the renamed global too.
+        def fill_like(x, opts):
+            return torch.full_like(x, opts["fill"])
+
+        graph = Graph()
+        x = graph.placeholder("x")
+        graph.placeholder("nan")
+        graph.output(graph.call_function(fill_like, (x, {"fill": float("nan")})))
+        gm = GraphModule(torch.nn.Module(), graph)
+        self.assertTrue(gm(torch.zeros(3), torch.ones(3)).isnan().all())
+
     def test_deepcopy_recursion_depth(self):
         depth = sys.getrecursionlimit() + 20
 
