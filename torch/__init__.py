@@ -847,10 +847,11 @@ class SymInt(
         # even (round(25, -1) == 20, round(35, -1) == 40).
         if ndigits is None:
             return self
-        if not isinstance(ndigits, (builtins.int, SymInt)):
-            raise TypeError(
-                f"'{type(ndigits).__name__}' object cannot be interpreted as an integer"
-            )
+        import operator
+
+        if not isinstance(ndigits, SymInt):
+            # Like int.__round__, accept any object that implements __index__.
+            ndigits = operator.index(ndigits)
         # The sign of ndigits selects the code path, so a symbolic ndigits is
         # specialized here (a guard, or a data-dependent error if unbacked)
         # rather than traced symbolically.
