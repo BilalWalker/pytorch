@@ -2867,6 +2867,32 @@ def forward(self, x : _torch_Tensor_) -> _torch_Tensor_:
         gm = GraphModule(torch.nn.Module(), graph)
         self.assertTrue(gm(torch.zeros(3), torch.ones(3)).isnan().all())
 
+    def test_placeholder_shadows_custom_builtin_to_folder(self):
+        # to_folder must import the renamed globals too. Here they appear both
+        # in the body and in the signature (the default of inf).
+        import importlib.util
+
+        def f(x, nan, inf=float("inf")):
+            return torch.where(nan, float("nan"), x) + inf
+
+        gm = symbolic_trace(f)
+        x = torch.tensor([1.0, 2.0])
+        mask = torch.tensor([False, True])
+        module_name = "PlaceholderShadowsBuiltin"
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            gm.to_folder(tmp_dir, module_name)
+            spec = importlib.util.spec_from_file_location(
+                module_name, os.path.join(tmp_dir, "__init__.py")
+            )
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            try:
+                spec.loader.exec_module(module)
+                loaded = getattr(module, module_name)()
+            finally:
+                del sys.modules[module_name]
+        self.assertEqual(loaded(x, mask), f(x, mask))
+
     def test_deepcopy_recursion_depth(self):
         depth = sys.getrecursionlimit() + 20
 

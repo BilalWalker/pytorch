@@ -713,7 +713,17 @@ class GraphModule(torch.nn.Module):
         Path(folder).mkdir(exist_ok=True)
         torch.save(self.state_dict(), folder / "state_dict.pt")
         tab = " " * 4
-        custom_builtins = "\n".join([v.import_str for v in _custom_builtins.values()])
+        import_strs = [v.import_str for v in _custom_builtins.values()]
+        # A custom builtin that codegen renamed because a placeholder shadows its
+        # usual name (e.g. nan_1) must also be importable under the new name.
+        builtin_objs = [v.obj for v in _custom_builtins.values()]
+        python_code = self._graph.python_code(root_module="self")
+        import_strs += [
+            _format_import_statement(name, obj, sys_importer)
+            for name, obj in python_code.globals.items()
+            if name not in _custom_builtins and any(obj is b for b in builtin_objs)
+        ]
+        custom_builtins = "\n".join(import_strs)
         model_str = f"""
 import torch
 {custom_builtins}
