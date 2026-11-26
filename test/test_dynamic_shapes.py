@@ -727,11 +727,15 @@ class TestPySymInt(TestCase):
         hints += (-5, -15, -25, -1250)
         for hint in hints:
             for ndigits in (-1, -2, -3):
-                shape_env = ShapeEnv()
+                shape_env = ShapeEnv(specialize_zero_one=False)
                 a1 = create_symint(shape_env, hint, duck=False, positive=None)
                 r = round(a1, ndigits)
                 self.assertIsInstance(r, torch.SymInt, msg=type(r))
-                self.assertEqual(int(r), round(hint, ndigits), msg=(hint, ndigits))
+                expected = round(hint, ndigits)
+                self.assertEqual(int(r), expected, msg=(hint, ndigits))
+                # int(r) only reads the hint; evaluate the built expression too.
+                value = r.node.expr.xreplace({a1.node.expr: sympy.Integer(hint)})
+                self.assertEqual(value, expected, msg=(hint, ndigits))
 
     def test_sym_int_round_symbolic_ndigits(self):
         # For ndigits >= 0 only the sign of ndigits matters, so a symbolic
